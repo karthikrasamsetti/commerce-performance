@@ -1,0 +1,24 @@
+# Managed by PerfAgent - regenerated on every export of the 'commerce-performance' framework.
+# Include it from your root .gitlab-ci.yml:
+#   include:
+#     - local: 'commerce-performance/ci/gitlab-ci.yml'
+# Needs: no secrets (Settings > CI/CD > Variables).
+perf-commerce-performance:
+  stage: test
+  image:
+    name: grafana/k6:1.3.0
+    entrypoint: [""]
+  variables:
+    TEST: "all"
+    PERF_ENV: "dev"
+    PERF_TIER: "load"
+  rules:
+    - when: manual
+  script:
+    - cd commerce-performance
+    - sh scripts/validate-tests.sh "$TEST" "$PERF_ENV" "$PERF_TIER"
+    - sh scripts/run-tests.sh "$TEST" "$PERF_ENV" "$PERF_TIER"
+  artifacts:
+    when: always
+    paths:
+      - commerce-performance/results/

@@ -1,0 +1,87 @@
+# Managed by PerfAgent - regenerated on every export of the 'commerce-performance' framework.
+# Create the pipeline from this file: commerce-performance/ci/azure-pipelines.yml
+# Add each PERF_HEADER_* below as a secret pipeline variable (or a variable group).
+trigger: none
+
+parameters:
+  - name: test
+    displayName: "Test folder under commerce-performance/tests, or 'all'"
+    type: string
+    default: all
+  - name: environment
+    displayName: "Environment file under commerce-performance/environments"
+    type: string
+    default: dev
+  - name: agentPool
+    displayName: "Self-hosted Linux agent pool, or Microsoft-hosted"
+    type: string
+    default: Microsoft-hosted
+  - name: tier
+    displayName: "Load tier: load (the approved plan) or smoke (1 user per journey, 30 seconds)"
+    type: string
+    default: load
+    values:
+      - load
+      - smoke
+
+pool:
+  ${{ if eq(parameters.agentPool, 'Microsoft-hosted') }}:
+    vmImage: ubuntu-latest
+  ${{ else }}:
+    name: ${{ parameters.agentPool }}
+
+steps:
+  - checkout: self
+
+  - bash: |
+      curl -fsSL -o /tmp/k6.tgz https://github.com/grafana/k6/releases/download/v1.3.0/k6-v1.3.0-linux-amd64.tar.gz
+      echo "84d26fc1f7bc03e02f2e016b3b1b20c032e05dfe461fca82de4e3a6ebe72ddbd  /tmp/k6.tgz" | sha256sum -c -
+      tar -xzf /tmp/k6.tgz -C /tmp
+      sudo mv /tmp/k6-v1.3.0-linux-amd64/k6 /usr/local/bin/k6
+      k6 version
+    displayName: Install k6 v1.3.0 (pinned, checksum-verified)
+
+  - bash: sh scripts/validate-tests.sh "$TEST" "$PERF_ENV" "$PERF_TIER"
+    displayName: Validate scripts (k6 inspect, no traffic)
+    workingDirectory: commerce-performance
+    env:
+      TEST: ${{ parameters.test }}
+      PERF_ENV: ${{ parameters.environment }}
+      PERF_TIER: ${{ parameters.tier }}
+
+  - bash: |
+      export CI_RUN_URL=$(python3 -c 'import os,urllib.parse as u; print(os.environ["SYSTEM_COLLECTIONURI"].rstrip("/")+"/"+u.quote(os.environ["SYSTEM_TEAMPROJECT"],safe="")+"/_build/results?buildId="+os.environ["BUILD_BUILDID"])')
+      sh scripts/run-tests.sh "$TEST" "$PERF_ENV" "$PERF_TIER"
+    displayName: Run performance tests
+    workingDirectory: commerce-performance
+    env:
+      TEST: ${{ parameters.test }}
+      PERF_ENV: ${{ parameters.environment }}
+      PERF_TIER: ${{ parameters.tier }}
+      PERFAGENT_COLLECT_EVIDENCE: "1"
+      PERFAGENT_TELEMETRY_URL: $(PERFAGENT_TELEMETRY_URL)
+      PERFAGENT_TELEMETRY_TOKEN: $(PERFAGENT_PUBLISH_TOKEN)
+
+  - bash: |
+      set -eu
+      case "$PUBLISH_URL" in https://*) ;; *) echo "Result publishing is not configured."; exit 0 ;; esac
+      test -s "results/$TEST-summary.json"
+      RUN_URL=$(python3 -c 'import os,urllib.parse as u; print(os.environ["SYSTEM_COLLECTIONURI"].rstrip("/")+"/"+u.quote(os.environ["SYSTEM_TEAMPROJECT"],safe="")+"/_build/results?buildId="+os.environ["BUILD_BUILDID"])')
+      curl --fail --silent --show-error --max-time 30 -o /dev/null \
+        -H "Authorization: Bearer $PUBLISH_TOKEN" \
+        -F "file=@results/$TEST-summary.json" -F "release=$BUILD_SOURCEVERSION" \
+        -F "pipeline_url=$RUN_URL" "$PUBLISH_URL"
+    displayName: Publish result to PerfAgent
+    condition: succeededOrFailed()
+    workingDirectory: commerce-performance
+    env:
+      TEST: ${{ parameters.test }}
+      PUBLISH_URL: $(PERFAGENT_PUBLISH_URL)
+      PUBLISH_TOKEN: $(PERFAGENT_PUBLISH_TOKEN)
+
+  - task: PublishPipelineArtifact@1
+    displayName: Publish k6 results
+    condition: always()
+    inputs:
+      targetPath: commerce-performance/results
+      artifact: perf-results-commerce-performance

@@ -1,0 +1,87 @@
+{
+  "test_name": "check test follow-up",
+  "script_filename": "",
+  "target_base_url": "https://dummyjson.com",
+  "scenarios": [
+    {
+      "name": "browse_products",
+      "weight": 1.0,
+      "steps": [
+        {
+          "name": "get_products",
+          "method": "GET",
+          "path": "/products",
+          "body": null,
+          "extract": [],
+          "assertions": [],
+          "graphql_query": "",
+          "think_time": {
+            "min_seconds": 1.0,
+            "max_seconds": 3.0
+          }
+        }
+      ],
+      "think_time": {
+        "min_seconds": 1.0,
+        "max_seconds": 3.0
+      }
+    }
+  ],
+  "load_profile": {
+    "type": "ramp",
+    "stages": [
+      {
+        "duration_seconds": 10,
+        "target_users": 15
+      },
+      {
+        "duration_seconds": 30,
+        "target_users": 15
+      },
+      {
+        "duration_seconds": 10,
+        "target_users": 20
+      },
+      {
+        "duration_seconds": 30,
+        "target_users": 20
+      }
+    ],
+    "arrival_rate": null,
+    "target_request_rate": null,
+    "pre_allocated_vus": 10,
+    "graceful_stop_seconds": 30,
+    "start_users": 0
+  },
+  "thresholds": [
+    {
+      "metric": "p95_ms",
+      "op": "<",
+      "value": 800.0
+    },
+    {
+      "metric": "error_rate",
+      "op": "<",
+      "value": 0.01
+    }
+  ],
+  "data_file": null,
+  "success_criteria": [
+    {
+      "text": "p95 under 800 ms",
+      "links": [
+        "threshold:p95_ms:test:"
+      ]
+    },
+    {
+      "text": "Error rate below 1%",
+      "links": [
+        "threshold:error_rate:test:"
+      ]
+    }
+  ],
+  "test_intent": "breaking_point",
+  "headers": {},
+  "environment": "staging",
+  "insecure_tls": false
+}

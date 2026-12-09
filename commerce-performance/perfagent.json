@@ -8,8 +8,14 @@
     "smoke",
     "load"
   ],
-  "updated_at": "2026-11-27T15:13:43+00:00",
+  "updated_at": "2026-12-09T17:25:38+00:00",
   "tests": {
+    "check-test-follow-up": {
+      "plan_id": "ed33dd49b29c4ac7bdb6323e5598cfdb",
+      "script_id": "dda55923cbc74390b60b2ad866d0237f",
+      "exported_at": "2026-12-09T17:25:38+00:00",
+      "target_base_url": "https://dummyjson.com"
+    },
     "e-commerce-browse-and-cart-flow": {
       "plan_id": "1dfa7be6bb484d8cb5ae314eb41de423",
       "script_id": "4667d8e937404659ae3bc3b145928833",
