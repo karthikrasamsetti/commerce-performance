@@ -41,6 +41,16 @@ function perfagentThink(spread, min) {
   sleep(seconds);
   return seconds * 1000;
 }
+function perfagentFailedReply(name, res) {
+  // Verify only: the start of a failed reply. PerfAgent masks it before anyone sees it.
+  const body = typeof res.body === 'string' ? res.body : '';
+  const headers = res.headers || {};
+  console.error('[PA_REPLY] ' + encodeURIComponent(JSON.stringify({
+    name: name, status: res.status, type: String(headers['Content-Type'] || headers['content-type'] || ''),
+    body: body.slice(0, 2048), size: body.length,
+  })));
+}
+
 export const options = {
   scenarios: {
     browse_products: {
@@ -73,6 +83,7 @@ export function browseProducts() {
       errorRate.add(res.status >= 400 || !ok, { name: "get_products" });
       if (res.status >= 400 || !ok) {
         console.error(`[FAIL][VU ${__VU}] ${"get_products"} — GET status ${res.status} · ${res.timings.duration} ms · error code ${res.error_code || 0}`);
+        if (__ENV.PERFAGENT_VERIFY === '1') perfagentFailedReply("get_products", res);
       }
     }
     thinkMs += perfagentThink(2.0, 1.0);

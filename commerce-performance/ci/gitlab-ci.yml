@@ -16,9 +16,30 @@ perf-commerce-performance:
     - when: manual
   script:
     - cd commerce-performance
+    - mkdir -p results && k6 version > results/k6-version.txt
+    - printf '%s' "$TEST" > results/run-test.txt && printf '%s' "$PERF_ENV" > results/run-env.txt && printf '%s' "$PERF_TIER" > results/run-tier.txt
     - sh scripts/validate-tests.sh "$TEST" "$PERF_ENV" "$PERF_TIER"
     - sh scripts/run-tests.sh "$TEST" "$PERF_ENV" "$PERF_TIER"
   artifacts:
     when: always
     paths:
       - commerce-performance/results/
+
+# Optional release gate: set the CI/CD variables PERFAGENT_RESULTS_URL (a PerfAgent result publisher
+# URL) and PERFAGENT_RESULTS_TOKEN (masked, its token). Fails when the release is Blocked
+# (PERFAGENT_GATE_STRICT=true: when not Ready). Runs after the job above, for a single test.
+perf-commerce-performance-release-gate:
+  stage: test
+  image: python:3.12-slim
+  needs:
+    - job: perf-commerce-performance
+      artifacts: true
+  rules:
+    - if: $PERFAGENT_RESULTS_URL
+      when: always
+  script:
+    - cd commerce-performance
+    - export TEST="$(cat results/run-test.txt)" PERF_ENV="$(cat results/run-env.txt)" PERF_TIER="$(cat results/run-tier.txt)"
+    - export CI_RELEASE="$CI_COMMIT_SHA" CI_RUN_URL="$CI_JOB_URL"
+    - python3 scripts/workload_identity.py
+    - python3 scripts/release_gate.py

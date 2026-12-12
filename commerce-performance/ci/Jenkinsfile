@@ -69,6 +69,24 @@ pipeline {
   post {
     always {
       archiveArtifacts artifacts: 'commerce-performance/results/*.json', allowEmptyArchive: true
+      // Optional release gate: set the job's environment variable PERFAGENT_RESULTS_URL to a PerfAgent
+      // result publisher URL and add a "Secret text" credential PERFAGENT_RESULTS_TOKEN with its token.
+      // The build fails when the release is Blocked (PERFAGENT_GATE_STRICT=true: when not Ready).
+      script {
+        if (env.PERFAGENT_RESULTS_URL?.trim()) {
+          if (isUnix()) {
+            dir('commerce-performance') {
+              withCredentials([string(credentialsId: 'PERFAGENT_RESULTS_TOKEN', variable: 'PERFAGENT_RESULTS_TOKEN')]) {
+                withEnv(["PATH+K6=${env.WORKSPACE}/.bin/k6-v1.3.0", "CI_RELEASE=${env.GIT_COMMIT ?: env.BUILD_TAG}", "CI_RUN_URL=${env.BUILD_URL ?: ''}"]) {
+                  sh 'python3 scripts/workload_identity.py && python3 scripts/release_gate.py'
+                }
+              }
+            }
+          } else {
+            echo 'PerfAgent release gate: runs on Linux and macOS agents, which have python3.'
+          }
+        }
+      }
     }
   }
 }
